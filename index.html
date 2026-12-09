@@ -487,7 +487,7 @@ function xlPreview(){const ex=n=>S.env.find(e=>String(e.name).toLowerCase()===n.
   sheet(`<h3>${esc(t('xlT'))}</h3><div class="card" style="padding:6px 14px">${xlRows.map(r=>`<div class="rule"><span><b>${esc(r.name)}</b><br><span class="mut" style="font-size:13px">${esc(fqL(r.per))} · ${ex(r.name)?esc(t('xlUpd')):esc(t('xlNew'))}</span></span>${M(r.amt)}</div>`).join('')}</div>
   <div class="row"><button class="btn" data-a="xlBack">${esc(t('cancel'))}</button><button class="btn pri" data-a="xlSave">${esc(t('xlCreate').replace('{n}',xlRows.length))}</button></div>`)}
 function sheet(html){$('#sheet').innerHTML=html;$('#ov').hidden=false;const f=$('#sheet input:not([type=date])');if(f&&matchMedia('(min-width:600px)').matches)f.focus()}
-function closeS(){$('#ov').hidden=true;$('#sheet').innerHTML=''}
+function closeS(){$('#ov').hidden=true;$('#sheet').innerHTML='';if(updWait)location.reload()}
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
 const chipsH=sel=>`<div class="chips">${envs().map(e=>`<button class="chip ${sel===e.id?'on':''}" style="--c:${esc(e.c)}" data-a="pick" data-id="${esc(e.id)}">${esc(e.name)}</button>`).join('')}</div>`;
 const foot=(a,extra='')=>`<div class="err" id="fErr"></div><div class="row">${extra}<button class="btn" data-a="close">${esc(t('cancel'))}</button><button class="btn pri" data-a="${a}">${esc(t('save'))}</button></div>`;
@@ -570,7 +570,10 @@ document.addEventListener('change',ev=>{const el=ev.target;
   if(el.matches('.impFile')&&el.files[0]){const f=el.files[0];el.value='';handleFile(f)}
 });
 
-if(STANDALONE){try{const l=document.createElement('link');l.rel='manifest';l.href='manifest.json';document.head.appendChild(l);const ap=document.createElement('link');ap.rel='apple-touch-icon';ap.href='icon-192.png';document.head.appendChild(ap);if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+const APP_V='2026-12-09.4';let updWait=false;
+function chkUpd(){if(!STANDALONE||location.protocol!=='https:')return;fetch('./index.html?u='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(x=>{const m=x.match(/APP_V='([^']+)'/);if(m&&m[1]!==APP_V){if($('#ov').hidden&&!authBusy)location.reload();else updWait=true}}).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chkUpd()});setTimeout(chkUpd,4000);setInterval(chkUpd,30*60*1000);
+if(STANDALONE){try{const l=document.createElement('link');l.rel='manifest';l.href='manifest.json';document.head.appendChild(l);const ap=document.createElement('link');ap.rel='apple-touch-icon';ap.href='icon-192.png';document.head.appendChild(ap);if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{try{r.update()}catch(e){}}).catch(()=>{})}catch(e){}}
 render();
 (async()=>{try{if(window.claude&&claude.use){SM=await claude.use('sample');if(tab==='amz')render()}}catch(e){}})();
 (async()=>{let db=null,user=null,id=null;
