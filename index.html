@@ -675,7 +675,8 @@ async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncod
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
 let pinBuf='',pinStage='',pinFirst='',hiddenAt=0;
-function lockView(){const c=lockCfg(),el=$('#lock');if(!c){el.hidden=true;return}el.hidden=false;pinBuf='';
+const UNL='envbudget.unl';function unlSet(v){try{v?sessionStorage.setItem(UNL,String(v)):sessionStorage.removeItem(UNL)}catch(e){}}function unlGet(){try{return +sessionStorage.getItem(UNL)||0}catch(e){return 0}}
+function lockView(keep){const c=lockCfg(),el=$('#lock');if(!c){el.hidden=true;return}if(keep!==true)unlSet(0);el.hidden=false;pinBuf='';
   el.innerHTML=`<div class="lkBox"><img src="icon-192.png" alt="" width="72" height="72" style="border-radius:20px"><h2>${esc(t('locked'))}</h2><div class="pinDots" id="pinDots">${'<i></i>'.repeat(4)}</div><div class="err" id="lkErr"></div><div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-a="pinKey" data-id="${n}">${n}</button>`).join('')}${c.bio?`<button data-a="bioUnlock" aria-label="${esc(t('useBio'))}"><i class="ph-duotone ph-fingerprint" aria-hidden="true"></i></button>`:'<span></span>'}<button data-a="pinKey" data-id="0">0</button><button data-a="pinKey" data-id="del" aria-label="${esc(t('del'))}"><i class="ph-duotone ph-backspace" aria-hidden="true"></i></button></div></div>`;
   if(c.bio)setTimeout(()=>A.bioUnlock(),300)}
 function pinDots(){document.querySelectorAll('#pinDots i,#pinDots2 i').forEach((d,i)=>d.classList.toggle('on',i<pinBuf.length))}
@@ -1149,8 +1150,8 @@ const A={
   bioOn:async()=>{const id=await bioCreate();if(!id){toast(t('noBio'));return}const c=lockCfg();c.bio=id;LS.set('envbudget.lock',JSON.stringify(c));toast(t('saved'));lockPage()},
   lockAfterSet:(v)=>{const c=lockCfg();if(!c)return;c.after=+v;LS.set('envbudget.lock',JSON.stringify(c));lastAct=Date.now();lockPage();toast(t('saved'))},
   lockOff:(id,btn)=>arm(btn,()=>{LS.del('envbudget.lock');toast(t('lockOffOk'));lockPage()}),
-  pinKey:(k)=>{if(k==='del')pinBuf=pinBuf.slice(0,-1);else if(pinBuf.length<4)pinBuf+=k;pinDots();if(pinBuf.length<4)return;const c=lockCfg();sha(c.s+pinBuf).then(h=>{if(h===c.h){$('#lock').hidden=true;pinBuf=''}else{pinBuf='';pinDots();const e=$('#lkErr');if(e)e.textContent=t('pinWrong');const b=$('.lkBox');if(b){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}}})},
-  bioUnlock:async()=>{if(await bioGet())$('#lock').hidden=true},
+  pinKey:(k)=>{if(k==='del')pinBuf=pinBuf.slice(0,-1);else if(pinBuf.length<4)pinBuf+=k;pinDots();if(pinBuf.length<4)return;const c=lockCfg();sha(c.s+pinBuf).then(h=>{if(h===c.h){$('#lock').hidden=true;pinBuf='';unlSet(Date.now())}else{pinBuf='';pinDots();const e=$('#lkErr');if(e)e.textContent=t('pinWrong');const b=$('.lkBox');if(b){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}}})},
+  bioUnlock:async()=>{if(await bioGet()){$('#lock').hidden=true;unlSet(Date.now())}},
   famP:()=>famPage(),readP:()=>readPage(),
   tglName:()=>{const b=$('#nameBox');if(b){b.hidden=!b.hidden;if(!b.hidden)$('#pfF').focus()}},
   setLang:(id)=>{if(L()!==id){A.lang()}setSheet()},
@@ -1196,15 +1197,15 @@ document.addEventListener('change',ev=>{const el=ev.target;
   if(el.matches('.impFile')&&el.files[0]){const f=el.files[0];el.value='';handleFile(f)}
 });
 
-const APP_V='2026-12-11.5';let updWait=false;
+const APP_V='2026-12-11.6';let updWait=false;
 function chkUpd(){if(!STANDALONE||location.protocol!=='https:')return;fetch('./index.html?u='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(x=>{const m=x.match(/APP_V='([^']+)'/);if(m&&m[1]!==APP_V){if($('#ov').hidden&&!authBusy)location.reload();else updWait=true}}).catch(()=>{})}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chkUpd()});setTimeout(chkUpd,4000);setInterval(chkUpd,30*60*1000);
-applySkin();if(lockCfg())lockView();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chkUpd()});setTimeout(chkUpd,300);setTimeout(chkUpd,4000);setInterval(chkUpd,30*60*1000);
+applySkin();if(lockCfg()){const c=lockCfg(),a=typeof c.after==='number'?c.after:60000,u=unlGet();if(!(u&&Date.now()-u<Math.max(a,15000)))lockView()}
 const lockAfter=()=>{const c=lockCfg();return c&&typeof c.after==='number'?c.after:60000};let lastAct=Date.now();
-['pointerdown','keydown','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now()},{passive:true,capture:true}));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();if(lockCfg()&&lockAfter()===0)lockView()}else if(lockCfg()&&hiddenAt&&Date.now()-hiddenAt>=lockAfter()&&$('#lock').hidden)lockView()});
+['pointerdown','keydown','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now();if(lockCfg()&&$('#lock').hidden&&lastAct-unlGet()>3000)unlSet(lastAct)},{passive:true,capture:true}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();if(lockCfg()&&$('#lock').hidden){unlSet(Math.max(lastAct,unlGet()));if(lockAfter()===0)lockView(true)}}else if(lockCfg()&&hiddenAt&&Date.now()-hiddenAt>=lockAfter()&&$('#lock').hidden)lockView()});
 setInterval(()=>{const c=lockCfg(),a=lockAfter();if(c&&a>0&&$('#lock').hidden&&document.visibilityState==='visible'&&Date.now()-lastAct>=a)lockView()},5000);
-if(STANDALONE){try{const l=document.createElement('link');l.rel='manifest';l.href='manifest.json';document.head.appendChild(l);const ap=document.createElement('link');ap.rel='apple-touch-icon';ap.href='icon-192.png';document.head.appendChild(ap);if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{try{r.update()}catch(e){}}).catch(()=>{})}catch(e){}}
+if(STANDALONE){try{const l=document.createElement('link');l.rel='manifest';l.href='manifest.json';document.head.appendChild(l);const ap=document.createElement('link');ap.rel='apple-touch-icon';ap.href='icon-192.png';document.head.appendChild(ap);if('serviceWorker' in navigator&&location.protocol==='https:')(()=>{const hadC=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadC&&!rl&&$('#ov').hidden&&!authBusy){rl=true;location.reload()}})})(),navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{try{r.update()}catch(e){}}).catch(()=>{})}catch(e){}}
 render();
 (async()=>{try{if(window.claude&&claude.use){SM=await claude.use('sample');if(tab==='amz')render()}}catch(e){}})();
 (async()=>{let db=null,user=null,id=null;
