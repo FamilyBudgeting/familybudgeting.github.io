@@ -694,7 +694,7 @@ async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncod
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
 let pinBuf='',pinStage='',pinFirst='',hiddenAt=0;
-const UNL='envbudget.unl';function unlSet(v){try{v?sessionStorage.setItem(UNL,String(v)):sessionStorage.removeItem(UNL)}catch(e){}}function unlGet(){try{return +sessionStorage.getItem(UNL)||0}catch(e){return 0}}
+const UNL='envbudget.unl';function unlSet(v){for(const st of [sessionStorage,localStorage]){try{v?st.setItem(UNL,String(v)):st.removeItem(UNL)}catch(e){}}}function unlGet(local){try{return +(local?localStorage:sessionStorage).getItem(UNL)||0}catch(e){return 0}}
 function lockView(keep){const c=lockCfg(),el=$('#lock');if(!c){el.hidden=true;document.documentElement.classList.remove('isLocked');return}if(keep!==true)unlSet(0);el.hidden=false;document.documentElement.classList.add('isLocked');pinBuf='';
   el.innerHTML=`<div class="lkBox"><img src="icon-192.png" alt="" width="72" height="72" style="border-radius:20px"><h2>${esc(t('locked'))}</h2><div class="pinDots" id="pinDots">${'<i></i>'.repeat(4)}</div><div class="err" id="lkErr"></div><div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-a="pinKey" data-id="${n}">${n}</button>`).join('')}${c.bio?`<button data-a="bioUnlock" aria-label="${esc(t('useBio'))}"><i class="ph-duotone ph-fingerprint" aria-hidden="true"></i></button>`:'<span></span>'}<button data-a="pinKey" data-id="0">0</button><button data-a="pinKey" data-id="del" aria-label="${esc(t('del'))}"><i class="ph-duotone ph-backspace" aria-hidden="true"></i></button></div></div>`;
   if(c.bio)setTimeout(()=>A.bioUnlock(),300)}
@@ -1338,10 +1338,10 @@ document.addEventListener('change',ev=>{const el=ev.target;
   if(el.matches('.impFile')&&el.files[0]){const f=el.files[0];el.value='';handleFile(f)}
 });
 
-const APP_V='2026-12-13.16';let updWait=false;
+const APP_V='2026-12-13.17';let updWait=false;
 function chkUpd(){if(!STANDALONE||location.protocol!=='https:')return;fetch('./index.html?u='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(x=>{const m=x.match(/APP_V='([^']+)'/);if(m&&m[1]!==APP_V){if($('#ov').hidden&&!authBusy)location.reload();else updWait=true}}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chkUpd()});setTimeout(chkUpd,300);setTimeout(chkUpd,4000);setInterval(chkUpd,30*60*1000);
-applySkin();if(lockCfg()){const c=lockCfg(),a=typeof c.after==='number'?c.after:60000,u=unlGet();if(!(u&&Date.now()-u<Math.max(a,15000)))lockView()}
+applySkin();if(lockCfg()){const c=lockCfg(),a=typeof c.after==='number'?c.after:60000,u=a>0?Math.max(unlGet(true),unlGet()):unlGet();if(!(u&&Date.now()-u<Math.max(a,15000)))lockView()}
 const lockAfter=()=>{const c=lockCfg();return c&&typeof c.after==='number'?c.after:60000};let lastAct=Date.now();
 ['pointerdown','keydown','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now();if(lockCfg()&&$('#lock').hidden&&lastAct-unlGet()>3000)unlSet(lastAct)},{passive:true,capture:true}));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();if(lockCfg()&&$('#lock').hidden){unlSet(Math.max(lastAct,unlGet()));if(lockAfter()===0)lockView(true)}}else if(lockCfg()&&hiddenAt&&Date.now()-hiddenAt>=lockAfter()&&$('#lock').hidden)lockView()});
