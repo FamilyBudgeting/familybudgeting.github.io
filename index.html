@@ -1617,7 +1617,7 @@ function testCopy(src,dest,empty){dest=dest||'test';const map={},gm={},bm={},vm=
   BOOK=prev;
   const sp=pkOf(src),dp=pkOf(dest);if(S.set[sp]&&!empty){S.set[dp]=JSON.parse(JSON.stringify(S.set[sp]))}else delete S.set[dp];putSet()}
 function testWipe(id){for(const c of FILT){const gone=(RAW[c]||[]).filter(x=>x.bk===id);if(!gone.length)continue;const ids=new Set(gone.map(x=>x.id));RAW[c]=RAW[c].filter(x=>!ids.has(x.id));S[c]=S[c].filter(x=>!ids.has(x.id));gone.forEach(x=>op({k:'del',col:c,id:x.id}))}delete S.set[pkOf(id)];saveLocal()}
-function enterTest(id){const src=testOn()?(LS.get('envbudget.prevbook')||''):BOOK;if(!testOn())LS.set('envbudget.prevbook',src);goBook(id);if(!S.tx.length&&(RAW.tx||[]).some(x=>(x.bk||'')===src)){testReset();toast(t('testRefreshed'));return}toast(t('testOnT').replace('{n}',testName(id)))}
+function enterTest(id){const src=testOn()?(LS.get('envbudget.prevbook')||''):BOOK;if(!testOn())LS.set('envbudget.prevbook',src);goBook(id);const legacy=id==='test'&&!(S.set.tests||[]).some(x=>x.id==='test');if(legacy||(!S.tx.length&&(RAW.tx||[]).some(x=>(x.bk||'')===src))){testReset();if(legacy){S.set.tests=[...(S.set.tests||[]),{id:'test',name:t('testN').replace('{n}',1),src,ts:Date.now()}];putSet()}toast(t('testRefreshed'));return}toast(t('testOnT').replace('{n}',testName(id)))}
 function testNew(name,empty){const l=testList();if(l.length>=5)return toast(t('testMax'));const id=l.length||(RAW.env||[]).some(x=>x.bk==='test')?'test-'+uid().slice(-6):'test',src=testOn()?(LS.get('envbudget.prevbook')||''):BOOK;
   const ent={id,name:name||t('testN').replace('{n}',l.length+1),src,ts:Date.now(),empty:!!empty};testCopy(src,id,empty);
   S.set.tests=[...(S.set.tests||[]).filter(x=>x.id!==id),...(id!=='test'&&!(S.set.tests||[]).length&&l.length?[l[0]]:[]),ent];putSet();enterTest(id)}
@@ -1830,7 +1830,7 @@ document.addEventListener('change',ev=>{const el=ev.target;
   if(el.matches('.impFile')&&el.files[0]){const f=el.files[0];el.value='';handleFile(f)}
 });
 
-const APP_V='2026-12-13.38';let updWait=false;
+const APP_V='2026-12-13.39';let updWait=false;
 function chkUpd(){if(!STANDALONE||location.protocol!=='https:')return;fetch('./index.html',{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(x=>{const m=x.match(/APP_V='([^']+)'/);if(m&&m[1]!==APP_V){if($('#ov').hidden&&!authBusy)location.reload();else updWait=true}}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chkUpd()});setTimeout(chkUpd,6000);try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='upd'){if($('#ov').hidden&&!authBusy&&!DRG)location.reload();else updWait=true}})}catch(e){}setInterval(chkUpd,30*60*1000);
 applySkin();if(lockCfg()){const c=lockCfg(),a=typeof c.after==='number'?c.after:60000,u=a>0?Math.max(unlGet(true),unlGet()):unlGet();if(!(u&&Date.now()-u<Math.max(a,15000)))lockView()}
