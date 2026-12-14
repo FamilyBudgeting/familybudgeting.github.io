@@ -1040,6 +1040,35 @@ body[data-tab=his] main,body[data-tab=inv] main,body[data-tab=amz] main{padding-
 :root[dir=rtl] .tabF{animation-name:pgFwd2r}:root[dir=rtl] .tabB{animation-name:pgBack2r}
 @media (min-width:1100px){.tabF,.tabB{animation:tabIn .24s ease both}.mainPg h3{font-size:30px!important}}
 @media (prefers-reduced-motion:reduce){.tabF,.tabB{animation:none!important}}
+
+/* ---- page movements v2: one system for every page ---- */
+:root{--pgd:1}:root[dir=rtl]{--pgd:-1}
+@keyframes mvIn{from{transform:translateX(calc(100% * var(--pgd)))}to{transform:none}}
+@keyframes mvOut{to{transform:translateX(calc(100% * var(--pgd)))}}
+@keyframes mvUnderIn{from{transform:translateX(calc(-28% * var(--pgd)));filter:brightness(.9)}to{transform:none;filter:none}}
+@keyframes mvUnderOut{from{transform:none;filter:none}to{transform:translateX(calc(-28% * var(--pgd)));filter:brightness(.9)}}
+@keyframes mvRise{from{transform:translateY(100%)}to{transform:none}}
+@keyframes mvFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes mvFadeOut{to{opacity:0}}
+#ov #sheet.pgF{animation:mvIn .34s cubic-bezier(.32,.72,0,1) both!important;box-shadow:calc(-10px * var(--pgd)) 0 28px -12px rgba(0,0,0,.25)!important}
+#ov #sheet.pgB{animation:mvUnderIn .34s cubic-bezier(.32,.72,0,1) both!important}
+#ov #sheet.pgUp{animation:mvRise .3s cubic-bezier(.32,.72,0,1) both!important}
+#ov #sheet.pgFade{animation:mvFade .22s ease both!important}
+.pgOld.outL{opacity:1;animation:mvUnderOut .34s cubic-bezier(.32,.72,0,1) both!important}
+.pgOld.outR{animation:mvOut .3s cubic-bezier(.32,.72,0,1) both!important;box-shadow:calc(-10px * var(--pgd)) 0 28px -12px rgba(0,0,0,.25)}
+.pgOld.outDown{animation:oD .26s ease-in both!important}
+.pgOld.outFade{animation:mvFadeOut .16s ease both!important}
+body.undOut header.top,body.undOut #main{animation:mvUnderOut .34s cubic-bezier(.32,.72,0,1) both}
+body.undIn header.top,body.undIn #main{animation:mvUnderIn .3s cubic-bezier(.32,.72,0,1) both}
+@media (prefers-reduced-motion:reduce){#ov #sheet.pgF,#ov #sheet.pgB,#ov #sheet.pgUp,#ov #sheet.pgFade,body.undOut #main,body.undIn #main,body.undOut header.top,body.undIn header.top{animation:none!important}.pgOld{display:none!important}}
+
+.tabOld{position:fixed;inset:0;z-index:15;overflow:hidden;background:var(--bg);pointer-events:none}
+.tabOld>div>*{animation:none!important}
+.tabOld.tUnder{z-index:1;animation:mvUnderOut .34s cubic-bezier(.32,.72,0,1) both}
+.tabOld.tOut{animation:mvOut .3s cubic-bezier(.32,.72,0,1) both;box-shadow:calc(-10px * var(--pgd)) 0 28px -12px rgba(0,0,0,.25)}
+#main.tabS1{position:relative;z-index:5;background:var(--bg);min-height:100vh;animation:mvIn .34s cubic-bezier(.32,.72,0,1) both;box-shadow:calc(-10px * var(--pgd)) 0 28px -12px rgba(0,0,0,.25)}
+#main.tabS2,header.top.tabS2{animation:mvUnderIn .3s cubic-bezier(.32,.72,0,1) both}
+@media (prefers-reduced-motion:reduce){.tabOld{display:none!important}#main.tabS1,#main.tabS2,header.top.tabS2{animation:none!important}}
 </style>
 
 <div id="netPill" hidden></div><div id="demoBar" hidden></div><div id="testBar" hidden></div><main class="wrap" id="main"></main>
@@ -2242,12 +2271,15 @@ function pgSnap(){const sh=$('#sheet');if(!sh||!sh.innerHTML)return null;const c
 function pgLayer(sn,parent){const L=document.createElement('div');L.className='pgOld'+(sn.page?' isPage':'');L.setAttribute('aria-hidden','true');L.style.cssText=`left:${sn.r.left}px;top:${sn.r.top}px;width:${sn.r.width}px;height:${sn.r.height}px;background:${sn.bg};padding:${sn.pad};border-radius:${sn.rad}`;L.innerHTML=`<div class="pgOldIn" style="transform:translateY(${-sn.st}px)">${sn.html}</div>`;(parent||$('#ov')).appendChild(L);setTimeout(()=>L.remove(),420);return L}
 function pgMove(sh,snap,wasOpen,d){sh.classList.remove('pgF','pgB','pgO','pgUp','pgFade');const isPage=!!sh.querySelector('.sTop');
   if(!pgPhone()){if(wasOpen||isPage){void sh.offsetWidth;sh.classList.add('pgFade')}return}
-  if(!wasOpen){void sh.offsetWidth;sh.classList.add(isPage?'pgF':'pgUp');return}
+  if(!wasOpen){void sh.offsetWidth;sh.classList.add(isPage?'pgF':'pgUp');if(isPage)pgUnder('out');return}
   if(snap&&snap.page&&isPage){const L=pgLayer(snap);if(d==='b'){L.classList.add('outR');void sh.offsetWidth;sh.classList.add('pgB')}else{L.classList.add('outL');void sh.offsetWidth;sh.classList.add('pgF')}return}
   if(snap){const L=pgLayer(snap);L.classList.add('outFade')}void sh.offsetWidth;sh.classList.add('pgFade')}
-function pgClose(){if(!pgPhone())return;const sn=pgSnap();if(!sn)return;const L=pgLayer(sn,document.body);L.classList.add(sn.page?'outR':'outDown','onTop')}
-function tabFx(d){const mn=$('#main');if(!mn||matchMedia('(prefers-reduced-motion:reduce)').matches)return;mn.classList.remove('tabIn','tabF','tabB');void mn.offsetWidth;mn.classList.add(d==='f'?'tabF':d==='b'?'tabB':'tabIn')}
-function sheet(html){const wasOpen=!$('#ov').hidden;const sh=$('#sheet'),prevKey=sh.dataset.pk||'';const snap=wasOpen?pgSnap():null;sh.innerHTML=html;$('#ov').hidden=false;navOnSheet(wasOpen);{const top=navCur.pages[navCur.pages.length-1],pk=top?top.f+JSON.stringify(top.a):'';const d=NAVDIR||(wasOpen&&pk!==prevKey?'f':'');NAVDIR='';sh.dataset.pk=pk;const same=wasOpen&&pk===prevKey&&!d;if(!same)pgMove(sh,snap,wasOpen,d);if(d&&!same)sh.scrollTop=0}pgHdr(sh);document.body.classList.toggle('pgOpen',!!$('#sheet .wGrid,#sheet .pgPage'));document.body.classList.toggle('pgSet',!!$('#sheet .wGrid'));const f=$('#sheet input:not([type=date])');if(f&&matchMedia('(min-width:600px)').matches)f.focus()}
+function pgClose(){if(!pgPhone())return;const sn=pgSnap();if(!sn)return;const L=pgLayer(sn,document.body);L.classList.add(sn.page?'outR':'outDown','onTop');if(sn.page)pgUnder('in')}
+function pgUnder(k){const B=document.body;clearTimeout(pgUnder.t);B.classList.remove('undOut','undIn');void B.offsetWidth;B.classList.add(k==='out'?'undOut':'undIn');pgUnder.t=setTimeout(()=>B.classList.remove('undOut','undIn'),k==='out'?360:420)}
+function tabSnap(){if(!pgPhone())return null;const L=document.createElement('div');L.className='tabOld';L.setAttribute('aria-hidden','true');const inn=document.createElement('div');inn.style.transform=`translateY(${-scrollY}px)`;['header.top','#main'].forEach(q=>{const e=$(q);if(e&&getComputedStyle(e).display!=='none')inn.appendChild(e.cloneNode(true))});inn.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));L.appendChild(inn);return L}
+function tabSlide(L,d){document.body.appendChild(L);const mn=$('#main'),hd=$('header.top');document.body.classList.remove('undOut','undIn');[mn,hd].forEach(e=>e&&e.classList.remove('tabIn','tabF','tabB','tabS1','tabS2'));void document.body.offsetWidth;if(d==='f'){L.classList.add('tUnder');mn.classList.add('tabS1')}else{L.classList.add('tOut');[mn,hd].forEach(e=>e&&e.classList.add('tabS2'))}setTimeout(()=>{L.remove();[mn,hd].forEach(e=>e&&e.classList.remove('tabS1','tabS2'))},420)}
+function tabFx(d){const mn=$('#main');document.body.classList.remove('undOut','undIn');if(!mn||matchMedia('(prefers-reduced-motion:reduce)').matches)return;mn.classList.remove('tabIn','tabF','tabB');void mn.offsetWidth;mn.classList.add(d==='f'?'tabF':d==='b'?'tabB':'tabIn')}
+function sheet(html){const wasOpen=!$('#ov').hidden;const sh=$('#sheet'),prevKey=sh.dataset.pk||'';const snap=wasOpen?pgSnap():null;sh.innerHTML=html;$('#ov').hidden=false;navOnSheet(wasOpen);{const top=navCur.pages[navCur.pages.length-1],pk=top?top.f+JSON.stringify(top.a):'';const d=NAVDIR||(wasOpen&&pk!==prevKey?'f':'');NAVDIR='';sh.dataset.pk=pk;const same=wasOpen&&pk===prevKey&&!d;pgHdr(sh);if(!same)pgMove(sh,snap,wasOpen,d);if(d&&!same){sh.scrollTop=0;$('#ov').scrollTop=0}}document.body.classList.toggle('pgOpen',!!$('#sheet .wGrid,#sheet .pgPage'));document.body.classList.toggle('pgSet',!!$('#sheet .wGrid'));const f=$('#sheet input:not([type=date])');if(f&&matchMedia('(min-width:600px)').matches)f.focus()}
 function closeS(){chipsShow=false;if(!$('#ov').hidden)pgClose();$('#ov').hidden=true;document.body.classList.remove('pgOpen','pgSet');$('#sheet').innerHTML='';navOnClose();if(tourPend&&!LS.get('envbudget.tour')&&FID){tourPend=false;setTimeout(()=>{tourI=0;tourSheet()},350)}if(updWait)location.reload()}
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
 const avail=id=>bal()[id]||0;
@@ -2536,7 +2568,7 @@ const ferr=m=>{const e=$('#fErr');if(e)e.textContent=m};
 function arm(btn,fn){if(btn.dataset.armed){fn();return}btn.dataset.armed=1;btn.classList.add('arm');const old=btn.textContent;btn.textContent=t('sure');setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.classList.remove('arm');btn.textContent=old}},3000)}
 
 const A={
-  tab:(id)=>{const pv=tab;if(!$('#ov').hidden)closeS();tab=id;navTab(pv);render();scrollTo(0,0);if(pv!==id)tabFx(['his','inv','amz'].includes(id)?'f':['his','inv','amz'].includes(pv)&&id==='more'?'b':'')},lang:()=>{S.set.lang=L()==='yi'?'en':'yi';saveLocal();render();authView();if(mode==='db')op({k:'set',col:'set',id:'settings',data:S.set})},
+  tab:(id)=>{const pv=tab,SB=['his','inv','amz'],dd=pv===id?'':SB.includes(id)&&!SB.includes(pv)?'f':SB.includes(pv)&&id==='more'?'b':'';if(!$('#ov').hidden)closeS();const lay=dd&&$('#ov').hidden?tabSnap():null;tab=id;navTab(pv);render();scrollTo(0,0);if(pv!==id){if(lay)tabSlide(lay,dd);else tabFx(dd)}},lang:()=>{S.set.lang=L()==='yi'?'en':'yi';saveLocal();render();authView();if(mode==='db')op({k:'set',col:'set',id:'settings',data:S.set})},
   spend:(id)=>spendSheet(id),close:closeS,moveS:(id)=>moveSheet(id),editEnv:(id)=>{envSheet(id);partHint()},newEnv:()=>envSheet(''),envMenu:(id)=>envMenu(id),tglAdd:(id)=>{addOpen.has(id)?addOpen.delete(id):addOpen.add(id);try{localStorage.setItem('envbudget.addOpen',JSON.stringify([...addOpen]))}catch(e){}render()},
   pick:(id)=>{pick=id;$('#fChips').innerHTML=chipsH(pick,chipsShow);const cv=$('#cover');if(cv)cv.hidden=true},
   ymPick:id=>document.querySelectorAll('#fYm button').forEach(b=>b.classList.toggle('on',b.dataset.id===id)),
@@ -2756,7 +2788,7 @@ document.addEventListener('change',ev=>{const el=ev.target;
   if(el.matches('.impFile')&&el.files[0]){const f=el.files[0];el.value='';handleFile(f)}
 });
 
-const APP_V='2026-12-15.08';let updWait=false;
+const APP_V='2026-12-15.09';let updWait=false;
 function chkUpd(){if(!STANDALONE||location.protocol!=='https:')return;fetch('./index.html',{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(x=>{const m=x.match(/APP_V='([^']+)'/);if(m&&m[1]!==APP_V){if($('#ov').hidden&&!authBusy)location.reload();else updWait=true}}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chkUpd()});setTimeout(chkUpd,6000);try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='upd'){if($('#ov').hidden&&!authBusy&&!DRG)location.reload();else updWait=true}})}catch(e){}setInterval(chkUpd,30*60*1000);
 applySkin();if(lockCfg()){const c=lockCfg(),a=typeof c.after==='number'?c.after:60000,u=a>0?Math.max(unlGet(true),unlGet()):unlGet();if(!(u&&Date.now()-u<Math.max(a,15000)))lockView()}
